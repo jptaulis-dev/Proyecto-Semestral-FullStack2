@@ -9,39 +9,48 @@ import { historialInicial } from '../data/historial';
 import { medicamentos } from '../data/medicamentos';
 
 describe('historialService', () => {
-  beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
-
-  it('lista el historial inicial cuando no hay datos guardados', () => {
-    expect(listarHistorial().length).toBe(historialInicial.length);
+  it('lista el historial inicial desde la API', async () => {
+    const lista = await listarHistorial();
+    expect(lista.length).toBe(historialInicial.length);
   });
 
-  it('filtra el historial por los ids de mascota indicados', () => {
+  it('filtra el historial por los ids de mascota indicados', async () => {
     const id = Number(historialInicial[0].mascotaId);
-    const lista = listarHistorialDeMascotas([id]);
+    const lista = await listarHistorialDeMascotas([id]);
     expect(lista.length).toBeGreaterThan(0);
     expect(lista.every((h) => Number(h.mascotaId) === id)).toBeTrue();
-    expect(listarHistorialDeMascotas([]).length).toBe(0);
+    expect((await listarHistorialDeMascotas([])).length).toBe(0);
   });
 
-  it('crea un registro con id nuevo, mascotaId numérico y lo agrega al inicio', () => {
+  it('crea un registro con id nuevo, mascotaId numérico y lo agrega al inicio', async () => {
     const maxId = Math.max(0, ...historialInicial.map((h) => h.id));
-    const nuevo = crearRegistroHistorial({ mascotaId: '3', motivo: 'Control' });
+    const nuevo = await crearRegistroHistorial({ mascotaId: '3', motivo: 'Control' });
     expect(nuevo.id).toBe(maxId + 1);
     expect(nuevo.mascotaId).toBe(3);
-    expect(listarHistorial()[0]).toEqual(nuevo);
-    expect(listarHistorial().length).toBe(historialInicial.length + 1);
+    const lista = await listarHistorial();
+    expect(lista[0]).toEqual(nuevo);
+    expect(lista.length).toBe(historialInicial.length + 1);
   });
 
-  it('guarda en localStorage con la clave vsm_historial (mock)', () => {
-    const espia = spyOn(Storage.prototype, 'setItem').and.callThrough();
-    crearRegistroHistorial({ mascotaId: 1, motivo: 'Control' });
-    expect(espia).toHaveBeenCalledWith('vsm_historial', jasmine.any(String));
+  it('envía petición POST a /api/historial al registrar atención (spy)', async () => {
+    const espia = spyOn(window, 'fetch').and.callThrough();
+    await crearRegistroHistorial({ mascotaId: 1, motivo: 'Control' });
+    expect(espia).toHaveBeenCalled();
+    const [url, opts] = espia.calls.mostRecent().args;
+    expect(url).toContain('/api/historial');
+    expect(opts.method).toBe('POST');
   });
 
-  it('usa los datos iniciales si localStorage falla (mock)', () => {
-    spyOn(Storage.prototype, 'getItem').and.throwError('sin acceso');
-    expect(listarHistorial().length).toBe(historialInicial.length);
+  it('propaga error si la API responde con fallo al listar historial (mock)', async () => {
+    spyOn(window, 'fetch').and.returnValue(
+      Promise.resolve(
+        new Response(JSON.stringify({ message: 'Error interno' }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+    await expectAsync(listarHistorial()).toBeRejectedWithError('Error interno');
   });
 
   it('entrega una copia de los medicamentos, sin exponer el original', () => {

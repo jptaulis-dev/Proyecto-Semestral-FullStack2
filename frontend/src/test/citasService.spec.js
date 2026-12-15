@@ -6,36 +6,29 @@ import {
   crearCita,
   actualizarCita,
   eliminarCita,
-  reiniciarCitas,
 } from '../services/citasService';
 
-describe('citasService (CRUD simulado y Spies)', () => {
-  beforeEach(() => reiniciarCitas());
-  afterAll(() => reiniciarCitas());
-
-  // Prueba 1
-  it('lista las citas iniciales correctamente', () => {
-    expect(listarCitas().length).toBe(citasIniciales.length);
+describe('citasService (API REST y Spies)', () => {
+  it('lista las citas iniciales correctamente', async () => {
+    const lista = await listarCitas();
+    expect(lista.length).toBe(citasIniciales.length);
   });
 
-  // Prueba 2
-  it('filtra las citas pertenecientes a un dueño específico', () => {
-    const citas = listarCitasDeDueno(1);
+  it('filtra las citas pertenecientes a un dueño específico', async () => {
+    const citas = await listarCitasDeDueno(1);
     expect(citas.length).toBeGreaterThan(0);
-    expect(citas.every((c) => c.duenoId === 1)).toBeTrue();
+    expect(citas.every((c) => Number(c.duenoId) === 1)).toBeTrue();
   });
 
-  // Prueba 3
-  it('obtiene una cita por su id o retorna null si no existe', () => {
-    const cita = obtenerCita(1);
+  it('obtiene una cita por su id o retorna null si no existe', async () => {
+    const cita = await obtenerCita(citasIniciales[0].id);
     expect(cita).not.toBeNull();
-    expect(cita.id).toBe(1);
-    expect(obtenerCita(9999)).toBeNull();
+    expect(cita.id).toBe(citasIniciales[0].id);
+    expect(await obtenerCita(9999)).toBeNull();
   });
 
-  // Prueba 4
-  it('crea una cita nueva en estado pendiente con id autoincremental', () => {
-    const nueva = crearCita({
+  it('crea una cita nueva en estado pendiente con id autoincremental', async () => {
+    const nueva = await crearCita({
       mascotaId: 1,
       duenoId: 1,
       servicioCodigo: 'SV001',
@@ -44,14 +37,14 @@ describe('citasService (CRUD simulado y Spies)', () => {
       motivo: 'Control sano',
     });
     expect(nueva.estado).toBe('pendiente');
-    expect(listarCitas().length).toBe(citasIniciales.length + 1);
+    const lista = await listarCitas();
+    expect(lista.length).toBe(citasIniciales.length + 1);
   });
 
-  // Prueba 5 (SPY en localStorage tal como pide la guía del profesor)
-  it('utiliza localStorage.setItem al guardar una nueva cita (Spy)', () => {
-    const spyStorage = spyOn(Storage.prototype, 'setItem').and.callThrough();
+  it('envía petición POST a /api/citas al guardar una nueva cita (Spy)', async () => {
+    const spyFetch = spyOn(window, 'fetch').and.callThrough();
 
-    crearCita({
+    await crearCita({
       mascotaId: 2,
       duenoId: 1,
       servicioCodigo: 'VA003',
@@ -60,21 +53,23 @@ describe('citasService (CRUD simulado y Spies)', () => {
       motivo: 'Vacuna anual',
     });
 
-    expect(spyStorage).toHaveBeenCalled();
-    expect(spyStorage.calls.mostRecent().args[0]).toBe('vsm_citas');
+    expect(spyFetch).toHaveBeenCalled();
+    const [url, opts] = spyFetch.calls.mostRecent().args;
+    expect(url).toContain('/api/citas');
+    expect(opts.method).toBe('POST');
   });
 
-  // Prueba 6
-  it('actualiza únicamente el estado de la cita indicada', () => {
-    const actualizada = actualizarCita(citasIniciales[0].id, { estado: 'cancelada' });
+  it('actualiza únicamente el estado de la cita indicada', async () => {
+    const actualizada = await actualizarCita(citasIniciales[0].id, { estado: 'cancelada' });
     expect(actualizada.estado).toBe('cancelada');
-    expect(listarCitas()[1].estado).toBe(citasIniciales[1].estado);
+    const lista = await listarCitas();
+    expect(lista[1].estado).toBe(citasIniciales[1].estado);
   });
 
-  // Prueba 7
-  it('elimina una cita existente y devuelve false si el id no existe', () => {
-    expect(eliminarCita(citasIniciales[0].id)).toBeTrue();
-    expect(listarCitas().length).toBe(citasIniciales.length - 1);
-    expect(eliminarCita(9999)).toBeFalse();
+  it('elimina una cita existente y rechaza si el id no existe', async () => {
+    expect(await eliminarCita(citasIniciales[0].id)).toBeTrue();
+    const lista = await listarCitas();
+    expect(lista.length).toBe(citasIniciales.length - 1);
+    await expectAsync(eliminarCita(9999)).toBeRejected();
   });
 });

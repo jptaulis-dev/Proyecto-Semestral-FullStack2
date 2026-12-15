@@ -1,5 +1,4 @@
 package cl.duoc.veterinaria_backend.security;
-
 import cl.duoc.veterinaria_backend.model.*;
 import cl.duoc.veterinaria_backend.repository.*;
 import io.swagger.v3.oas.models.Components;
@@ -18,7 +17,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-Imports: org.springframework.http.HttpStatus y org.springframework.security.web.authentication.HttpStatusEntryPoint.
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
